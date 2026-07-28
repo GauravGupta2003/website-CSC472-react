@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { galleryImages } from "../data/menu";
+import { galleryImages } from "../data/gallery";
 
 const introCards = [
   {

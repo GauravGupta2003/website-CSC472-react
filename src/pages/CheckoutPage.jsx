@@ -17,9 +17,10 @@ const initialForm = {
 
 export default function CheckoutPage() {
   const navigate = useNavigate();
-  const { cart, clearCart } = useCart();
+  const { cart, placeOrder, isUpdating, error } = useCart();
   const [orderMethod, setOrderMethod] = useState("pickup");
   const [formData, setFormData] = useState(initialForm);
+  const [submitError, setSubmitError] = useState("");
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -38,17 +39,32 @@ export default function CheckoutPage() {
     }));
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
 
     if (cart.length === 0) {
       return;
     }
 
-    clearCart();
-    setFormData(initialForm);
-    setOrderMethod("pickup");
-    navigate("/menu", { state: { orderPlaced: true } });
+    try {
+      const order = await placeOrder({
+        customerName: formData.customerName,
+        cardNumber: formData.cardNumber,
+        expiryDate: formData.expiryDate,
+        orderMethod,
+        streetAddress: formData.streetAddress,
+        city: formData.city,
+        zipCode: formData.zipCode,
+        deliveryNotes: formData.deliveryNotes,
+      });
+
+      setSubmitError("");
+      setFormData(initialForm);
+      setOrderMethod("pickup");
+      navigate("/menu", { state: { orderPlaced: true, orderId: order?.id } });
+    } catch (nextError) {
+      setSubmitError(nextError.message ?? "Unable to place your order.");
+    }
   }
 
   const isDelivery = orderMethod === "delivery";
@@ -66,6 +82,12 @@ export default function CheckoutPage() {
           <div className="row g-4 align-items-start">
             <div className="col-lg-7">
               <form className="d-grid gap-4" onSubmit={handleSubmit}>
+                {(submitError || error) && (
+                  <div className="alert alert-danger mb-0" role="alert">
+                    {submitError || error}
+                  </div>
+                )}
+
                 <section className="glass-card p-4">
                   <h2 className="section-title mb-4">Order Method</h2>
                   <div className="row g-3">
@@ -229,7 +251,11 @@ export default function CheckoutPage() {
                   </section>
                 )}
 
-                <button className="btn btn-brand btn-lg" type="submit" disabled={cart.length === 0}>
+                <button
+                  className="btn btn-brand btn-lg"
+                  type="submit"
+                  disabled={cart.length === 0 || isUpdating}
+                >
                   Place Order
                 </button>
               </form>
